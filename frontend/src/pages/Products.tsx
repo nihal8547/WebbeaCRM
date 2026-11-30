@@ -37,7 +37,7 @@ export default function Products() {
   const del = useMutation({
     mutationFn: (id: number) => api.delete(`/products/${id}`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['products'] }); toast.success('Product deleted'); },
-    onError: () => toast.error('Failed to delete'),
+    onError: (e: any) => toast.error(e?.response?.data?.message || 'Failed to delete'),
   });
 
   const toggleActive = useMutation({

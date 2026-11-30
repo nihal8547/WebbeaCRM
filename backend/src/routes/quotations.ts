@@ -5,9 +5,11 @@ import { authenticate, AuthRequest } from '../middleware/auth';
 const router = Router();
 router.use(authenticate);
 
+// Based on the highest existing number (not the row count) so deleting a quotation can never cause a duplicate
 const generateQuotationNo = async () => {
-  const count = await prisma.quotation.count();
-  return `QT-${String(count + 1).padStart(4, '0')}`;
+  const last = await prisma.quotation.findFirst({ orderBy: { id: 'desc' }, select: { quotationNo: true } });
+  const lastNum = last ? parseInt(last.quotationNo.replace(/\D/g, ''), 10) || 0 : 0;
+  return `QT-${String(lastNum + 1).padStart(4, '0')}`;
 };
 
 router.get('/', async (req: AuthRequest, res: Response) => {
@@ -38,6 +40,9 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
 router.post('/', async (req: AuthRequest, res: Response) => {
   try {
     const { clientId, subject, status, validUntil, discount, tax, notes, terms, items } = req.body;
+    if (!clientId || !subject || !Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ message: 'Client, subject and at least one item are required' });
+    }
     const quotationNo = await generateQuotationNo();
     const subtotal = items.reduce((s: number, i: any) => s + i.quantity * i.unitPrice, 0);
     const totalAmount = subtotal - (subtotal * (discount || 0)) / 100 + (subtotal * (tax || 0)) / 100;
@@ -76,6 +81,9 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
   try {
     const { clientId, subject, status, validUntil, discount, tax, notes, terms, items } = req.body;
     const id = Number(req.params.id);
+    if (!clientId || !subject || !Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ message: 'Client, subject and at least one item are required' });
+    }
     await prisma.quotationItem.deleteMany({ where: { quotationId: id } });
 
     const subtotal = items.reduce((s: number, i: any) => s + i.quantity * i.unitPrice, 0);

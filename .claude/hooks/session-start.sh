@@ -31,7 +31,8 @@ echo "Backend PID: $!" >&2
 
 # Wait for backend to be ready (up to 20s)
 for i in $(seq 1 20); do
-  if curl -sf http://localhost:5000/api/auth/me >/dev/null 2>&1; then
+  # /api/auth/me answers 401 without a token, which `curl -f` treats as failure -> accept any HTTP response
+  if [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:5000/api/auth/me)" != "000" ]; then
     echo "Backend ready." >&2
     break
   fi

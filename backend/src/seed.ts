@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import prisma from './lib/prisma';
 import bcrypt from 'bcryptjs';
 
@@ -41,89 +42,86 @@ async function main() {
 
   const allPerms = await prisma.permission.findMany();
 
-  // Admin role - all permissions
-  const adminRole = await prisma.role.upsert({
-    where: { name: 'admin' },
-    update: { description: 'Full system access' },
-    create: {
-      name: 'admin',
-      description: 'Full system access',
-    },
-  });
-  await prisma.rolePermission.deleteMany({ where: { roleId: adminRole.id } });
-  await prisma.rolePermission.createMany({
-    data: allPerms.map((p) => ({ roleId: adminRole.id, permissionId: p.id })),
-    skipDuplicates: true,
-  });
+  /**
+   * Create a built-in role. Default permissions are applied ONLY when the role is first created,
+   * so edits made on the Roles & Permissions page survive redeploys (this seed runs on every container start).
+   * Admin is the exception: it always gets every permission, including modules added in newer versions.
+   */
+  async function ensureRole(name: string, description: string, perms: { id: number }[], alwaysSync = false) {
+    const existing = await prisma.role.findUnique({ where: { name } });
+    const role = existing ?? (await prisma.role.create({ data: { name, description } }));
+    if (!existing || alwaysSync) {
+      await prisma.rolePermission.deleteMany({ where: { roleId: role.id } });
+      await prisma.rolePermission.createMany({
+        data: perms.map((p) => ({ roleId: role.id, permissionId: p.id })),
+        skipDuplicates: true,
+      });
+    }
+    return role;
+  }
 
-  // Manager - all except users/roles
-  const managerPerms = allPerms.filter((p) => !['users', 'roles'].includes(p.module));
-  const managerRole = await prisma.role.upsert({
-    where: { name: 'manager' },
-    update: { description: 'Manage all operations' },
-    create: {
-      name: 'manager',
-      description: 'Manage all operations',
-    },
-  });
-  await prisma.rolePermission.deleteMany({ where: { roleId: managerRole.id } });
-  await prisma.rolePermission.createMany({
-    data: managerPerms.map((p) => ({ roleId: managerRole.id, permissionId: p.id })),
-    skipDuplicates: true,
-  });
+  const adminRole = await ensureRole('admin', 'Full system access', allPerms, true);
 
-  // Employee - tasks, works, reports, calendar, attendance, etc.
-  const employeePerms = allPerms.filter((p) =>
-    ['tasks', 'task-groups', 'works', 'reports', 'enquiries', 'clients', 'client-works', 'calendar', 'attendance', 'notifications', 'files', 'social-media'].includes(p.module) &&
-    ['view', 'create', 'edit'].includes(p.action)
+  // Manager - everything except user & role administration
+  const managerRole = await ensureRole(
+    'manager',
+    'Manage all operations',
+    allPerms.filter((p) => !['users', 'roles'].includes(p.module))
   );
-  const employeeRole = await prisma.role.upsert({
-    where: { name: 'employee' },
-    update: { description: 'Task and report access' },
-    create: {
-      name: 'employee',
-      description: 'Task and report access',
-    },
-  });
-  await prisma.rolePermission.deleteMany({ where: { roleId: employeeRole.id } });
-  await prisma.rolePermission.createMany({
-    data: employeePerms.map((p) => ({ roleId: employeeRole.id, permissionId: p.id })),
-    skipDuplicates: true,
-  });
 
-  // Accountant - payments, quotations, products, clients, dashboard
-  const accountantPerms = allPerms.filter((p) =>
-    ['payments', 'quotations', 'products', 'clients', 'dashboard'].includes(p.module)
+  // Employee - day-to-day work: tasks, works, reports, enquiries, clients, social media, attendance
+  const employeeRole = await ensureRole(
+    'employee',
+    'Task and report access',
+    allPerms.filter(
+      (p) =>
+        ['tasks', 'task-groups', 'works', 'reports', 'enquiries', 'clients', 'client-works', 'calendar', 'attendance', 'notifications', 'files', 'social-media'].includes(p.module) &&
+        ['view', 'create', 'edit'].includes(p.action)
+    )
   );
-  const accountantRole = await prisma.role.upsert({
-    where: { name: 'accountant' },
-    update: { description: 'Financial access' },
-    create: {
-      name: 'accountant',
-      description: 'Financial access',
-    },
-  });
-  await prisma.rolePermission.deleteMany({ where: { roleId: accountantRole.id } });
-  await prisma.rolePermission.createMany({
-    data: accountantPerms.map((p) => ({ roleId: accountantRole.id, permissionId: p.id })),
-    skipDuplicates: true,
-  });
 
-  // Ensure an admin user exists if none present
-  const adminExists = await prisma.user.findFirst({
-    where: { roleId: adminRole.id },
-  });
+  // Accountant - finance + client lookups (+ own attendance and calendar, since every login is checked in)
+  const accountantRole = await ensureRole(
+    'accountant',
+    'Financial access',
+    allPerms.filter(
+      (p) =>
+        ['payments', 'quotations', 'products', 'clients', 'dashboard'].includes(p.module) ||
+        (['attendance', 'calendar', 'notifications', 'files'].includes(p.module) && ['view', 'create', 'edit'].includes(p.action))
+    )
+  );
+
+  // Ensure an admin user exists (credentials can be set via ADMIN_EMAIL / ADMIN_PASSWORD)
+  const adminEmail = (process.env.ADMIN_EMAIL || 'admin@webbeacrm.com').toLowerCase();
+  const adminPassword = process.env.ADMIN_PASSWORD || 'admin123';
+  const adminExists = await prisma.user.findFirst({ where: { roleId: adminRole.id } });
   if (!adminExists) {
-    const adminPass = await bcrypt.hash('admin123', 10);
     await prisma.user.create({
       data: {
         name: 'Admin User',
-        email: 'admin@webbeacrm.com',
-        password: adminPass,
+        email: adminEmail,
+        password: await bcrypt.hash(adminPassword, 10),
         phone: '9876543210',
         roleId: adminRole.id,
       },
     });
+    console.log(`Created admin user ${adminEmail}${process.env.ADMIN_PASSWORD ? '' : ' with the DEFAULT password - change it after first login!'}`);
+  }
+
+  // Optional demo users so every role can be tried out (SEED_DEMO_USERS=true). Never enable in production.
+  if (process.env.SEED_DEMO_USERS === 'true') {
+    const demo = [
+      { name: 'Manager User', email: 'manager@webbeacrm.com', password: 'manager123', roleId: managerRole.id },
+      { name: 'Employee User', email: 'employee@webbeacrm.com', password: 'employee123', roleId: employeeRole.id },
+      { name: 'Accountant User', email: 'accountant@webbeacrm.com', password: 'accountant123', roleId: accountantRole.id },
+    ];
+    for (const u of demo) {
+      const found = await prisma.user.findUnique({ where: { email: u.email } });
+      if (!found) {
+        await prisma.user.create({ data: { ...u, password: await bcrypt.hash(u.password, 10) } });
+        console.log(`Created demo user ${u.email}`);
+      }
+    }
   }
 
   console.log('✅ System permissions & roles synchronized successfully (no dummy data created)');

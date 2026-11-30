@@ -5,6 +5,15 @@ import { authenticate, AuthRequest } from '../middleware/auth';
 const router = Router();
 router.use(authenticate);
 
+// Only accept known columns (the body used to go straight into Prisma)
+function clientData(body: any) {
+  const d: any = {};
+  for (const k of ['name', 'email', 'phone', 'address', 'company', 'gst', 'status', 'notes']) {
+    if (body[k] !== undefined) d[k] = body[k] === '' && k !== 'name' && k !== 'phone' ? null : body[k];
+  }
+  return d;
+}
+
 router.get('/', async (req: AuthRequest, res: Response) => {
   const search = req.query.search as string | undefined;
   const clients = await prisma.client.findMany({
@@ -43,7 +52,9 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
 
 router.post('/', async (req: AuthRequest, res: Response) => {
   try {
-    const client = await prisma.client.create({ data: req.body });
+    const data = clientData(req.body);
+    if (!data.name || !data.phone) return res.status(400).json({ message: 'Name and phone are required' });
+    const client = await prisma.client.create({ data });
     res.json(client);
   } catch {
     res.status(500).json({ message: 'Server error' });
@@ -52,7 +63,7 @@ router.post('/', async (req: AuthRequest, res: Response) => {
 
 router.put('/:id', async (req: AuthRequest, res: Response) => {
   try {
-    const client = await prisma.client.update({ where: { id: Number(req.params.id) }, data: req.body });
+    const client = await prisma.client.update({ where: { id: Number(req.params.id) }, data: clientData(req.body) });
     res.json(client);
   } catch {
     res.status(500).json({ message: 'Server error' });

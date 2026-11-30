@@ -91,6 +91,10 @@ router.post('/', async (req: AuthRequest, res: Response) => {
 
 router.put('/:id', async (req: AuthRequest, res: Response) => {
   try {
+    if (req.user?.roleName === 'employee') {
+      const owned = await prisma.task.findFirst({ where: { id: Number(req.params.id), assignedToId: req.user.id }, select: { id: true } });
+      if (!owned) return res.status(403).json({ message: 'You can only update tasks assigned to you' });
+    }
     const data = sanitizeTask(req.body);
     if (data.status === 'completed' && !data.completedAt) data.completedAt = new Date();
     const task = await prisma.task.update({

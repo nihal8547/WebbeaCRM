@@ -7,6 +7,10 @@
     "dev:frontend": "cd frontend && npm run dev",
     "build": "cd frontend && npm run build",
     "seed": "cd backend && npm run seed",
-    "start": "cd backend && npm start"
+    "start": "cd backend && npm start",
+    "install:all": "cd backend && npm install && cd ../frontend && npm install",
+    "db:migrate": "cd backend && npx prisma migrate deploy",
+    "setup": "npm run install:all && cd backend && npx prisma generate && npx prisma migrate deploy && npm run seed",
+    "build:backend": "cd backend && npm run build"
   }
 }

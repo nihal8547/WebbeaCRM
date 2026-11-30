@@ -53,12 +53,37 @@ function PrivateRoute({ children, permission }: { children: React.ReactNode; per
   return <Layout>{children}</Layout>;
 }
 
+// Where each permission lands a user, in sidebar order. Used so roles without Dashboard access
+// (e.g. employee) are sent to their first available page instead of an "Access Denied" screen.
+const LANDING_PAGES: [string, string][] = [
+  ['dashboard:view', '/'],
+  ['tasks:view', '/tasks'],
+  ['enquiries:view', '/enquiries'],
+  ['clients:view', '/clients'],
+  ['quotations:view', '/quotations'],
+  ['payments:view', '/payments'],
+  ['client-works:view', '/client-works'],
+  ['works:view', '/works'],
+  ['reports:view', '/reports'],
+  ['social-media:view', '/social-media-calendar'],
+  ['attendance:view', '/attendance'],
+  ['calendar:view', '/calendar'],
+  ['users:view', '/users'],
+];
+
+function HomeRoute() {
+  const { can } = useAuth();
+  if (can('dashboard:view')) return <PrivateRoute permission="dashboard:view"><Dashboard /></PrivateRoute>;
+  const target = LANDING_PAGES.find(([perm]) => can(perm));
+  return target && target[1] !== '/' ? <Navigate to={target[1]} replace /> : <PrivateRoute permission="dashboard:view"><Dashboard /></PrivateRoute>;
+}
+
 function AppRoutes() {
   const { user } = useAuth();
   return (
     <Routes>
       <Route path="/login" element={user ? <Navigate to="/" /> : <Login />} />
-      <Route path="/" element={<PrivateRoute permission="dashboard:view"><Dashboard /></PrivateRoute>} />
+      <Route path="/" element={<HomeRoute />} />
       <Route path="/clients" element={<PrivateRoute permission="clients:view"><Clients /></PrivateRoute>} />
       <Route path="/client-works" element={<PrivateRoute permission="client-works:view"><ClientWorks /></PrivateRoute>} />
       <Route path="/enquiries" element={<PrivateRoute permission="enquiries:view"><Enquiries /></PrivateRoute>} />
@@ -73,11 +98,11 @@ function AppRoutes() {
       <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
       <Route path="/products" element={<PrivateRoute permission="products:view"><Products /></PrivateRoute>} />
       <Route path="/calendar" element={<PrivateRoute permission="calendar:view"><Calendar /></PrivateRoute>} />
-      <Route path="/social-media-calendar" element={<PrivateRoute permission="clients:view"><SocialMediaCalendar /></PrivateRoute>} />
+      <Route path="/social-media-calendar" element={<PrivateRoute permission="social-media:view"><SocialMediaCalendar /></PrivateRoute>} />
       <Route path="/attendance" element={<PrivateRoute permission="attendance:view"><Attendance /></PrivateRoute>} />
       <Route path="/activity-log" element={<PrivateRoute permission="activity-logs:view"><ActivityLog /></PrivateRoute>} />
-      <Route path="/credentials" element={<PrivateRoute permission="clients:view"><Credentials /></PrivateRoute>} />
-      <Route path="*" element={<Navigate to="/" />} />
+      <Route path="/credentials" element={<PrivateRoute permission="credentials:view"><Credentials /></PrivateRoute>} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

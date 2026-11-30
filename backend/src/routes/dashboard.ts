@@ -130,7 +130,7 @@ router.get('/charts/tasks', async (req: AuthRequest, res: Response) => {
 // GET /charts/enquiries - enquiry status counts
 router.get('/charts/enquiries', async (req: AuthRequest, res: Response) => {
   try {
-    const statuses = ['new', 'contacted', 'qualified', 'proposal', 'negotiation', 'closed', 'lost'];
+    const statuses = ['new', 'contacted', 'qualified', 'converted', 'lost'];
     const data = await Promise.all(
       statuses.map(async (status) => {
         const count = await prisma.enquiry.count({ where: { status } });

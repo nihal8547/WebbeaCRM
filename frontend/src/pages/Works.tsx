@@ -82,7 +82,7 @@ export default function Works() {
   const del = useMutation({
     mutationFn: (id: number) => api.delete(`/works/${id}`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['works'] }); toast.success('Work deleted'); },
-    onError: () => toast.error('Failed to delete'),
+    onError: (e: any) => toast.error(e?.response?.data?.message || 'Failed to delete'),
   });
 
   const openAdd = () => {
@@ -261,7 +261,7 @@ export default function Works() {
                   <td className="table-cell">
                     <div className="flex items-center gap-2">
                       <button onClick={() => openEdit(w)} className="text-blue-600 hover:text-blue-800"><Edit size={15} /></button>
-                      <button onClick={() => del.mutate(w.id)} className="text-red-500 hover:text-red-700"><Trash2 size={15} /></button>
+                      <button onClick={() => { if (confirm('Delete this record? This cannot be undone.')) del.mutate(w.id); }} className="text-red-500 hover:text-red-700"><Trash2 size={15} /></button>
                     </div>
                   </td>
                 </tr>

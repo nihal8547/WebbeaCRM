@@ -94,7 +94,7 @@ router.post('/generate', async (req: AuthRequest, res: Response) => {
     const followUpEnquiries = await prisma.enquiry.findMany({
       where: {
         followUpDate: { gte: todayStart, lt: tomorrowStart },
-        status: { not: 'closed' },
+        status: { notIn: ['converted', 'lost'] },
       },
     });
 
@@ -107,7 +107,7 @@ router.post('/generate', async (req: AuthRequest, res: Response) => {
           title: 'Overdue Task',
           message: `Task "${task.title}" is overdue`,
           type: 'warning',
-          link: `/tasks/${task.id}`,
+          link: '/tasks',
         });
       }
     }
@@ -125,20 +125,28 @@ router.post('/generate', async (req: AuthRequest, res: Response) => {
           title: 'Follow-up Due Today',
           message: `Enquiry from "${enquiry.name}" requires follow-up today`,
           type: 'info',
-          link: `/enquiries/${enquiry.id}`,
+          link: '/enquiries',
         });
       }
     }
 
-    if (notifications.length > 0) {
-      await prisma.notification.createMany({ data: notifications });
+    // Skip alerts that already exist unread for the same user + message
+    const existingUnread = await prisma.notification.findMany({
+      where: { isRead: false, userId: { in: Array.from(new Set(notifications.map((n) => n.userId))) } },
+      select: { userId: true, message: true },
+    });
+    const seen = new Set(existingUnread.map((n) => `${n.userId}|${n.message}`));
+    const fresh = notifications.filter((n) => !seen.has(`${n.userId}|${n.message}`));
+
+    if (fresh.length > 0) {
+      await prisma.notification.createMany({ data: fresh });
     }
 
     res.json({
       message: 'Notifications generated',
       overdueTaskCount: overdueTasks.length,
       followUpCount: followUpEnquiries.length,
-      notificationsCreated: notifications.length,
+      notificationsCreated: fresh.length,
     });
   } catch (err) {
     console.error(err);

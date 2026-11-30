@@ -12,3 +12,6 @@ backend/prisma/dev.db-journal
 backend/.agents/
 backend/.cursor/
 backend/.devin/
+uploads/
+backend/uploads/
+.env.local

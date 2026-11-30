@@ -3,14 +3,18 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import {
   LayoutDashboard, Briefcase, FileText, CreditCard,
-  ClipboardList, MessageSquare, BarChart2, Settings, LogOut,
+  ClipboardList, MessageSquare, BarChart2, LogOut,
   ChevronDown, Menu, X, FolderKanban, Building2, Hammer,
-  Package, Calendar, Clock, Search, User, KeyRound, Share2
+  Package, Calendar, Clock, Search, User, KeyRound, Share2,
+  Users, ShieldCheck, History
 } from 'lucide-react';
 import NotificationBell from './NotificationBell';
 import GlobalSearch from './GlobalSearch';
 import InactivityGuard from './InactivityGuard';
 
+// Sidebar follows the real business flow:
+// lead (Enquiry) -> Client -> Quotation -> Payment, then delivery (Client Works -> Tasks -> Reports),
+// then marketing tools, team tools and administration.
 const menuSections = [
   {
     label: 'Main',
@@ -19,18 +23,19 @@ const menuSections = [
     ],
   },
   {
-    label: 'CRM',
+    label: 'Sales',
     items: [
-      { path: '/clients', label: 'Clients', icon: Building2, permission: 'clients:view' },
-      { path: '/client-works', label: 'Client Works', icon: Briefcase, permission: 'client-works:view' },
-      { path: '/social-media-calendar', label: 'Social Media', icon: Share2, permission: 'clients:view' },
-      { path: '/credentials', label: 'Credentials', icon: KeyRound, permission: 'clients:view' },
       { path: '/enquiries', label: 'Enquiries', icon: MessageSquare, permission: 'enquiries:view' },
+      { path: '/clients', label: 'Clients', icon: Building2, permission: 'clients:view' },
+      { path: '/quotations', label: 'Quotations', icon: FileText, permission: 'quotations:view' },
+      { path: '/payments', label: 'Payments', icon: CreditCard, permission: 'payments:view' },
+      { path: '/products', label: 'Products & Services', icon: Package, permission: 'products:view' },
     ],
   },
   {
-    label: 'Work',
+    label: 'Delivery',
     items: [
+      { path: '/client-works', label: 'Client Works', icon: Briefcase, permission: 'client-works:view' },
       {
         label: 'Tasks', icon: ClipboardList, permission: 'tasks:view',
         children: [
@@ -43,15 +48,14 @@ const menuSections = [
     ],
   },
   {
-    label: 'Finance',
+    label: 'Marketing',
     items: [
-      { path: '/quotations', label: 'Quotations', icon: FileText, permission: 'quotations:view' },
-      { path: '/payments', label: 'Payments', icon: CreditCard, permission: 'payments:view' },
-      { path: '/products', label: 'Products', icon: Package, permission: 'products:view' },
+      { path: '/social-media-calendar', label: 'Social Media', icon: Share2, permission: 'social-media:view' },
+      { path: '/credentials', label: 'Credentials', icon: KeyRound, permission: 'credentials:view' },
     ],
   },
   {
-    label: 'Tools',
+    label: 'Team',
     items: [
       { path: '/calendar', label: 'Calendar', icon: Calendar, permission: 'calendar:view' },
       { path: '/attendance', label: 'Attendance', icon: Clock, permission: 'attendance:view' },
@@ -60,14 +64,9 @@ const menuSections = [
   {
     label: 'Admin',
     items: [
-      {
-        label: 'Admin', icon: Settings,
-        children: [
-          { path: '/users', label: 'Users', permission: 'users:view' },
-          { path: '/roles', label: 'Roles & Permissions', permission: 'roles:view' },
-          { path: '/activity-log', label: 'Activity Log', permission: 'activity-logs:view' },
-        ],
-      },
+      { path: '/users', label: 'Users', icon: Users, permission: 'users:view' },
+      { path: '/roles', label: 'Roles & Permissions', icon: ShieldCheck, permission: 'roles:view' },
+      { path: '/activity-log', label: 'Activity Log', icon: History, permission: 'activity-logs:view' },
     ],
   },
 ];
@@ -77,7 +76,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true));
-  const [expandedMenus, setExpandedMenus] = useState<string[]>(['Tasks', 'Admin']);
+  const [expandedMenus, setExpandedMenus] = useState<string[]>(['Tasks']);
   const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
@@ -166,12 +165,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 <div className="space-y-0.5 mb-1">
                   {visibleItems.map((item: any) => {
                     if (item.children) {
-                      const expanded = expandedMenus.includes(item.label);
+                      const childActive = item.children.some((c: any) => isActive(c.path));
+                      const expanded = expandedMenus.includes(item.label) || childActive;
                       return (
                         <div key={item.label}>
                           <button
                             onClick={() => toggleMenu(item.label)}
-                            className="sidebar-link w-full justify-between"
+                            className={`sidebar-link w-full justify-between ${childActive ? 'active' : ''}`}
                           >
                             <div className="flex items-center gap-3">
                               <item.icon size={16} className="flex-shrink-0 opacity-75" />
@@ -220,7 +220,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-white/8 transition-colors group"
           >
             <div className="w-7 h-7 rounded-full bg-blue-500 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
-              {user?.name[0].toUpperCase()}
+              {user?.name?.[0]?.toUpperCase() ?? '?'}
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-white text-xs font-medium truncate leading-tight">{user?.name}</p>

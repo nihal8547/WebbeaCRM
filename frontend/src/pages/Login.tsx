@@ -18,8 +18,13 @@ export default function Login() {
     try {
       await login(email, password);
       navigate('/');
-    } catch {
-      setError('Invalid email or password');
+    } catch (err: any) {
+      const status = err?.response?.status;
+      setError(
+        status === 429 ? 'Too many attempts. Please wait a few minutes and try again.'
+        : status === 401 || status === 400 ? 'Invalid email or password'
+        : 'Cannot reach the server. Please try again.'
+      );
     } finally {
       setLoading(false);
     }

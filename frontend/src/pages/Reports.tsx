@@ -58,7 +58,7 @@ export default function Reports() {
   const del = useMutation({
     mutationFn: (id: number) => api.delete(`/reports/${id}`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['reports'] }); toast.success('Report deleted'); },
-    onError: () => toast.error('Failed to delete report'),
+    onError: (e: any) => toast.error(e?.response?.data?.message || 'Failed to delete report'),
   });
 
   const openAdd = () => {
@@ -229,7 +229,7 @@ export default function Reports() {
                           <button onClick={() => openEdit(r)} className="text-blue-600 hover:text-blue-800"><Edit size={15} /></button>
                         )}
                         {user?.role === 'admin' && (
-                          <button onClick={() => del.mutate(r.id)} className="text-red-500 hover:text-red-700"><Trash2 size={15} /></button>
+                          <button onClick={() => { if (confirm('Delete this record? This cannot be undone.')) del.mutate(r.id); }} className="text-red-500 hover:text-red-700"><Trash2 size={15} /></button>
                         )}
                       </div>
                     </td>

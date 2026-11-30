@@ -25,7 +25,7 @@ export default function TaskGroups() {
   const del = useMutation({
     mutationFn: (id: number) => api.delete(`/task-groups/${id}`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['task-groups'] }); toast.success('Group deleted'); },
-    onError: () => toast.error('Failed to delete'),
+    onError: (e: any) => toast.error(e?.response?.data?.message || 'Failed to delete'),
   });
 
   const toggleExpand = (id: number) => setExpanded((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);

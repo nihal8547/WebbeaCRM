@@ -51,6 +51,10 @@ router.post('/', async (req: AuthRequest, res: Response) => {
 
 router.put('/:id', async (req: AuthRequest, res: Response) => {
   try {
+    if (req.user?.roleName === 'employee') {
+      const own = await prisma.workReport.findFirst({ where: { id: Number(req.params.id), userId: req.user.id }, select: { id: true } });
+      if (!own) return res.status(403).json({ message: 'You can only change your own records' });
+    }
     const data: any = { ...req.body };
     if (data.reportDate) data.reportDate = new Date(data.reportDate);
     if (data.hoursWorked) data.hoursWorked = Number(data.hoursWorked);
@@ -73,6 +77,10 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
 });
 
 router.delete('/:id', async (req: AuthRequest, res: Response) => {
+  if (req.user?.roleName === 'employee') {
+    const own = await prisma.workReport.findFirst({ where: { id: Number(req.params.id), userId: req.user.id }, select: { id: true } });
+    if (!own) return res.status(403).json({ message: 'You can only delete your own records' });
+  }
   await prisma.workReport.delete({ where: { id: Number(req.params.id) } });
   res.json({ message: 'Deleted' });
 });

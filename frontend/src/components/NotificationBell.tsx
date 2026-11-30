@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../lib/api';
 import { Bell, CheckCheck, X, AlertCircle, Info, CheckCircle } from 'lucide-react';
@@ -31,6 +32,7 @@ export default function NotificationBell() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const qc = useQueryClient();
+  const navigate = useNavigate();
 
   const { data: notifications = [] } = useQuery<Notification[]>({
     queryKey: ['notifications'],
@@ -105,7 +107,10 @@ export default function NotificationBell() {
                   <div
                     key={n.id}
                     className={`flex items-start gap-3 px-4 py-3 border-b border-gray-50 hover:bg-gray-50 transition-colors ${!n.isRead ? 'bg-blue-50/40' : ''}`}
-                    onClick={() => { if (!n.isRead) markRead.mutate(n.id); }}
+                    onClick={() => {
+                      if (!n.isRead) markRead.mutate(n.id);
+                      if (n.link) { setOpen(false); navigate(n.link.replace(/^\/(tasks|enquiries)\/\d+$/, '/$1')); }
+                    }}
                   >
                     <Icon size={16} className={`mt-0.5 flex-shrink-0 ${typeColor[n.type] || 'text-blue-500'}`} />
                     <div className="flex-1 min-w-0">

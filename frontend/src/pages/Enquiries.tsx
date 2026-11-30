@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import api from '../lib/api';
-import { Plus, Edit, Trash2, Search, Phone, Calendar, Inbox, MessageSquare, TrendingUp, XCircle, LayoutList, Columns } from 'lucide-react';
+import { Plus, Edit, Trash2, Search, Phone, Calendar, Inbox, MessageSquare, TrendingUp, XCircle, LayoutList, Columns, UserPlus } from 'lucide-react';
 import SlidePanel from '../components/SlidePanel';
 
 const statusColors: Record<string, string> = {
@@ -50,7 +50,17 @@ export default function Enquiries() {
   const del = useMutation({
     mutationFn: (id: number) => api.delete(`/enquiries/${id}`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['enquiries'] }); toast.success('Enquiry deleted'); },
-    onError: () => toast.error('Failed to delete'),
+    onError: (e: any) => toast.error(e?.response?.data?.message || 'Failed to delete'),
+  });
+
+  const convert = useMutation({
+    mutationFn: (id: number) => api.post(`/enquiries/${id}/convert`).then((r) => r.data),
+    onSuccess: (enq: any) => {
+      qc.invalidateQueries({ queryKey: ['enquiries'] });
+      qc.invalidateQueries({ queryKey: ['clients'] });
+      toast.success(`Converted to client${enq?.client?.name ? `: ${enq.client.name}` : ''}`);
+    },
+    onError: (e: any) => toast.error(e?.response?.data?.message || 'Failed to convert'),
   });
 
   const updateStatus = useMutation({
@@ -232,8 +242,15 @@ export default function Enquiries() {
                       </td>
                       <td className="table-cell">
                         <div className="flex items-center gap-2">
+                          {e.status !== 'converted' && (
+                            <button
+                              onClick={() => { if (confirm(`Convert "${e.name}" into a client?`)) convert.mutate(e.id); }}
+                              className="text-green-600 hover:text-green-800"
+                              title="Convert to client"
+                            ><UserPlus size={15} /></button>
+                          )}
                           <button onClick={() => openEdit(e)} className="text-blue-600 hover:text-blue-800"><Edit size={15} /></button>
-                          <button onClick={() => del.mutate(e.id)} className="text-red-500 hover:text-red-700"><Trash2 size={15} /></button>
+                          <button onClick={() => { if (confirm('Delete this enquiry?')) del.mutate(e.id); }} className="text-red-500 hover:text-red-700"><Trash2 size={15} /></button>
                         </div>
                       </td>
                     </tr>

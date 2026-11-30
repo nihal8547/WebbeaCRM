@@ -11,6 +11,25 @@ function safeDecrypt(pw: string): string {
   try { return decrypt(pw); } catch { return ''; }
 }
 
+// GET /credentials/accounts — password-free list of connected accounts (used by the Social Media planner)
+router.get('/accounts', async (req: AuthRequest, res: Response) => {
+  try {
+    const clientId = req.query.clientId ? Number(req.query.clientId) : undefined;
+    const creds = await prisma.credential.findMany({
+      where: clientId ? { clientId } : undefined,
+      select: {
+        id: true, clientId: true, label: true, platform: true, url: true, username: true,
+        status: true, lastChecked: true, avatarUrl: true, notes: true,
+        client: { select: { id: true, name: true, company: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    res.json(creds);
+  } catch (err: any) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
 // GET /credentials?clientId=X — list credentials for a client
 router.get('/', async (req: AuthRequest, res: Response) => {
   try {

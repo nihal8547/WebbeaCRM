@@ -9,9 +9,12 @@ const router = Router();
 
 router.post('/login', async (req: Request, res: Response) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
+    if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
+      return res.status(400).json({ message: 'Email and password are required' });
+    }
     const user = await prisma.user.findUnique({
-      where: { email },
+      where: { email: email.trim().toLowerCase() },
       include: { role: true },
     });
 
@@ -71,14 +74,24 @@ router.post('/login', async (req: Request, res: Response) => {
     });
 
     if (overdueTasks.length > 0) {
-      const notifications = overdueTasks.map((task) => ({
-        userId: user.id,
-        title: 'Overdue Task',
-        message: `Task "${task.title}" is overdue`,
-        type: 'warning',
-        link: `/tasks/${task.id}`,
-      }));
-      await prisma.notification.createMany({ data: notifications }).catch(console.error);
+      // Don't pile up duplicates on every login: skip tasks that already have an unread overdue alert
+      const existing = await prisma.notification.findMany({
+        where: { userId: user.id, isRead: false, title: 'Overdue Task' },
+        select: { message: true },
+      });
+      const already = new Set(existing.map((n) => n.message));
+      const notifications = overdueTasks
+        .map((task) => ({
+          userId: user.id,
+          title: 'Overdue Task',
+          message: `Task "${task.title}" is overdue`,
+          type: 'warning',
+          link: '/tasks',
+        }))
+        .filter((n) => !already.has(n.message));
+      if (notifications.length > 0) {
+        await prisma.notification.createMany({ data: notifications }).catch(console.error);
+      }
     }
 
     res.json({

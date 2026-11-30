@@ -40,7 +40,7 @@ export default function Clients() {
   const del = useMutation({
     mutationFn: (id: number) => api.delete(`/clients/${id}`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['clients'] }); toast.success('Client deleted'); },
-    onError: () => toast.error('Failed to delete client'),
+    onError: (e: any) => toast.error(e?.response?.data?.message || 'Failed to delete client'),
   });
 
   const openAdd = () => { setEditing(null); setForm(defaultForm); setModal(true); };
@@ -206,7 +206,7 @@ export default function Clients() {
                       <button onClick={() => openEdit(c)} className="text-blue-600 hover:text-blue-800">
                         <Edit size={16} />
                       </button>
-                      <button onClick={() => del.mutate(c.id)} className="text-red-500 hover:text-red-700">
+                      <button onClick={() => { if (confirm('Delete this record? This cannot be undone.')) del.mutate(c.id); }} className="text-red-500 hover:text-red-700">
                         <Trash2 size={16} />
                       </button>
                     </div>

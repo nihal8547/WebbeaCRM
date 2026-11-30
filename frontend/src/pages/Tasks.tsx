@@ -125,7 +125,7 @@ export default function Tasks() {
       qc.invalidateQueries({ queryKey: ['tasks'] });
       toast.success('Task deleted');
     },
-    onError: () => toast.error('Failed to delete task'),
+    onError: (e: any) => toast.error(e?.response?.data?.message || 'Failed to delete task'),
   });
 
   const updateStatus = useMutation({
@@ -438,7 +438,7 @@ export default function Tasks() {
                         <Edit size={15} />
                       </button>
                       <button
-                        onClick={() => del.mutate(t.id)}
+                        onClick={() => { if (confirm('Delete this record? This cannot be undone.')) del.mutate(t.id); }}
                         className="text-red-500 hover:text-red-700 p-1 hover:bg-red-50 rounded transition-colors"
                         title="Delete Task"
                       >
@@ -754,8 +754,7 @@ export default function Tasks() {
                 className="form-input"
                 value={form.startDate || ''}
                 onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-              >
-              </input>
+              />
             </div>
             <div>
               <label className="form-label">Due Date</label>
@@ -764,8 +763,7 @@ export default function Tasks() {
                 className="form-input"
                 value={form.dueDate || ''}
                 onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
-              >
-              </input>
+              />
             </div>
           </div>
 

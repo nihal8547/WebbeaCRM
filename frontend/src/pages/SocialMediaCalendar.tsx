@@ -217,7 +217,7 @@ export default function SocialMediaCalendar() {
 
   const { data: credentials = [] } = useQuery<ClientCredential[]>({
     queryKey: ['credentials'],
-    queryFn: () => api.get('/credentials').then((r) => r.data),
+    queryFn: () => api.get('/credentials/accounts').then((r) => r.data),
   });
 
   const { data: posts = [], isLoading } = useQuery<SocialPost[]>({
@@ -294,7 +294,7 @@ export default function SocialMediaCalendar() {
       toast.success('Post deleted');
       setActivePostDetails(null);
     },
-    onError: () => toast.error('Failed to delete post'),
+    onError: (e: any) => toast.error(e?.response?.data?.message || 'Failed to delete post'),
   });
 
   // Media Upload & Management Handlers

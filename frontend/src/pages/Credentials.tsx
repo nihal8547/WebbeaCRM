@@ -146,7 +146,7 @@ export default function Credentials() {
       qc.invalidateQueries({ queryKey: ['credentials', selectedClient?.id] });
       toast.success('Account deleted');
     },
-    onError: () => toast.error('Failed to delete account'),
+    onError: (e: any) => toast.error(e?.response?.data?.message || 'Failed to delete account'),
   });
 
   const testConnection = async (id: number) => {
@@ -195,7 +195,7 @@ export default function Credentials() {
   const toggleReveal = (id: number) => {
     setRevealedIds((prev) => {
       const n = new Set(prev);
-      n.has(id) ? n.delete(id) : n.add(id);
+      if (n.has(id)) n.delete(id); else n.add(id);
       return n;
     });
   };

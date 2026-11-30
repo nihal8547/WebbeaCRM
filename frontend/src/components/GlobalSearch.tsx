@@ -49,10 +49,10 @@ export default function GlobalSearch({ onClose }: { onClose: () => void }) {
       setLoading(true);
       try {
         const [clients, tasks, enquiries, quotations] = await Promise.all([
-          api.get(`/clients?search=${query}`).then((r) => r.data).catch(() => []),
-          api.get(`/tasks?search=${query}`).then((r) => r.data).catch(() => []),
-          api.get(`/enquiries?search=${query}`).then((r) => r.data).catch(() => []),
-          api.get(`/quotations?search=${query}`).then((r) => r.data).catch(() => []),
+          api.get(`/clients?search=${encodeURIComponent(query)}`).then((r) => r.data).catch(() => []),
+          api.get(`/tasks?search=${encodeURIComponent(query)}`).then((r) => r.data).catch(() => []),
+          api.get(`/enquiries?search=${encodeURIComponent(query)}`).then((r) => r.data).catch(() => []),
+          api.get(`/quotations?search=${encodeURIComponent(query)}`).then((r) => r.data).catch(() => []),
         ]);
 
         const mapped: SearchResult[] = [

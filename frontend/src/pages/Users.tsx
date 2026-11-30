@@ -30,7 +30,7 @@ export default function Users() {
   const del = useMutation({
     mutationFn: (id: number) => api.delete(`/users/${id}`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); toast.success('User deleted'); },
-    onError: () => toast.error('Failed to delete user'),
+    onError: (e: any) => toast.error(e?.response?.data?.message || 'Failed to delete user'),
   });
 
   const openAdd = () => { setEditing(null); setForm({ name: '', email: '', password: '', phone: '', isActive: true }); setModal(true); };
@@ -109,7 +109,7 @@ export default function Users() {
                     <td className="table-cell">
                       <div className="flex items-center gap-2">
                         <button onClick={() => openEdit(u)} className="text-blue-600 hover:text-blue-800"><Edit size={15} /></button>
-                        <button onClick={() => del.mutate(u.id)} className="text-red-500 hover:text-red-700"><Trash2 size={15} /></button>
+                        <button onClick={() => { if (confirm('Delete this record? This cannot be undone.')) del.mutate(u.id); }} className="text-red-500 hover:text-red-700"><Trash2 size={15} /></button>
                       </div>
                     </td>
                   </tr>
