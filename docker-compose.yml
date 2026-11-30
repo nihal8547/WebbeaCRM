@@ -35,10 +35,12 @@ services:
       NODE_ENV: "production"
       CREDENTIAL_SECRET: "webbeacrm_cred_aes_secret_production_key_2026"
       ALLOWED_ORIGINS: "https://crm.webbea.qa,http://crm.webbea.qa"
+      N8N_ENQUIRY_WEBHOOK_URL: "http://n8n:5678/webhook/webbea-enquiry"
     volumes:
       - webbeacrm_uploads:/usr/src/app/uploads
     networks:
       - webbeacrm-network
+      - n8n_default
 
   client:
     build:
@@ -60,3 +62,5 @@ volumes:
 networks:
   webbeacrm-network:
     driver: bridge
+  n8n_default:
+    external: true
