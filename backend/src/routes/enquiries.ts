@@ -5,6 +5,25 @@ import { authenticate, AuthRequest } from '../middleware/auth';
 const router = Router();
 router.use(authenticate);
 
+// Fire-and-forget webhook to n8n (non-blocking)
+async function fireN8nWebhook(event: string, enquiry: any) {
+  const webhookUrl = process.env.N8N_ENQUIRY_WEBHOOK_URL;
+  if (!webhookUrl) return;
+  try {
+    await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event,
+        enquiry,
+        timestamp: new Date().toISOString(),
+      }),
+    });
+  } catch (err) {
+    console.warn('[n8n] Webhook delivery failed:', (err as any).message);
+  }
+}
+
 router.get('/', async (req: AuthRequest, res: Response) => {
   const { status, search } = req.query;
   const where: any = status ? { status: String(status) } : {};
@@ -27,6 +46,8 @@ router.post('/', async (req: AuthRequest, res: Response) => {
     if (data.followUpDate) data.followUpDate = new Date(data.followUpDate);
     const enquiry = await prisma.enquiry.create({ data, include: { client: true } });
     res.json(enquiry);
+    // Notify n8n (after response sent — non-blocking)
+    fireN8nWebhook('enquiry.created', enquiry);
   } catch {
     res.status(500).json({ message: 'Server error' });
   }
@@ -42,6 +63,10 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
       include: { client: true },
     });
     res.json(enquiry);
+    // Notify n8n for status changes
+    if (req.body.status) {
+      fireN8nWebhook('enquiry.status_changed', enquiry);
+    }
   } catch {
     res.status(500).json({ message: 'Server error' });
   }

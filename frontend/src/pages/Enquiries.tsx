@@ -348,9 +348,14 @@ export default function Enquiries() {
                 <option value="email">Email</option>
                 <option value="walk_in">Walk In</option>
                 <option value="referral">Referral</option>
-                <option value="social_media">Social Media</option>
                 <option value="website">Website</option>
                 <option value="whatsapp">WhatsApp</option>
+                <option value="instagram">Instagram</option>
+                <option value="facebook">Facebook</option>
+                <option value="linkedin">LinkedIn</option>
+                <option value="twitter">Twitter / X</option>
+                <option value="google_ads">Google Ads</option>
+                <option value="n8n">n8n (Automated)</option>
               </select>
             </div>
             <div>

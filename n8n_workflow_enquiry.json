@@ -1,0 +1,178 @@
+{
+  "name": "Webbea CRM — Enquiry Webhook Handler",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "webbea-enquiry",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook: CRM Enquiry Events",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300],
+      "webhookId": "webbea-enquiry"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.event }}",
+              "operation": "equal",
+              "value2": "enquiry.created"
+            }
+          ]
+        }
+      },
+      "id": "switch-event",
+      "name": "Switch: Event Type",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract enquiry fields from webhook payload\nconst { event, enquiry, timestamp } = $input.first().json;\n\nreturn [{\n  json: {\n    event,\n    timestamp,\n    // Core fields\n    id: enquiry.id,\n    name: enquiry.name,\n    phone: enquiry.phone,\n    email: enquiry.email || '',\n    subject: enquiry.subject || '',\n    message: enquiry.description || '',\n    source: enquiry.source || 'unknown',\n    status: enquiry.status,\n    priority: enquiry.priority,\n    followUpDate: enquiry.followUpDate,\n    client: enquiry.client?.name || 'No client',\n    // Formatted for messaging\n    phoneClean: enquiry.phone?.replace(/[^0-9]/g, '') || '',\n    createdAt: new Date(enquiry.createdAt).toLocaleString('en-QA', { timeZone: 'Asia/Qatar' }),\n  }\n}];"
+      },
+      "id": "code-extract",
+      "name": "Extract Enquiry Fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 200]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract status change fields\nconst { event, enquiry, timestamp } = $input.first().json;\n\nreturn [{\n  json: {\n    event,\n    timestamp,\n    id: enquiry.id,\n    name: enquiry.name,\n    phone: enquiry.phone,\n    email: enquiry.email || '',\n    newStatus: enquiry.status,\n    source: enquiry.source || 'unknown',\n    phoneClean: enquiry.phone?.replace(/[^0-9]/g, '') || '',\n    statusLabel: {\n      'new': 'New',\n      'contacted': 'Contacted',\n      'qualified': 'Qualified',\n      'converted': 'Converted — Great news!',\n      'lost': 'Lost'\n    }[enquiry.status] || enquiry.status,\n  }\n}];"
+      },
+      "id": "code-status",
+      "name": "Extract Status Change",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{ $env.TELEGRAM_CHAT_ID }}"
+            },
+            {
+              "name": "text",
+              "value": "=🔔 *New Enquiry — Webbea CRM*\n\n👤 *Name:* {{ $json.name }}\n📞 *Phone:* {{ $json.phone }}\n📧 *Email:* {{ $json.email || 'N/A' }}\n📋 *Subject:* {{ $json.subject }}\n📌 *Source:* {{ $json.source }}\n⚡ *Priority:* {{ $json.priority }}\n🕐 *Time:* {{ $json.createdAt }}"
+            },
+            {
+              "name": "parse_mode",
+              "value": "Markdown"
+            }
+          ]
+        }
+      },
+      "id": "notify-telegram-new",
+      "name": "Telegram: New Enquiry Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [900, 100],
+      "notes": "Replace TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in n8n environment variables"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{ $env.TELEGRAM_CHAT_ID }}"
+            },
+            {
+              "name": "text",
+              "value": "=📊 *Enquiry Status Updated*\n\n👤 *Name:* {{ $json.name }}\n📞 *Phone:* {{ $json.phone }}\n🔄 *New Status:* {{ $json.statusLabel }}"
+            },
+            {
+              "name": "parse_mode",
+              "value": "Markdown"
+            }
+          ]
+        }
+      },
+      "id": "notify-telegram-status",
+      "name": "Telegram: Status Change Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [900, 420]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"received\": true, \"event\": \"{{ $json.event }}\" }"
+      },
+      "id": "respond-ok",
+      "name": "Respond: OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1120, 300]
+    }
+  ],
+  "connections": {
+    "Webhook: CRM Enquiry Events": {
+      "main": [
+        [
+          { "node": "Switch: Event Type", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Switch: Event Type": {
+      "main": [
+        [
+          { "node": "Extract Enquiry Fields", "type": "main", "index": 0 }
+        ],
+        [
+          { "node": "Extract Status Change", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Extract Enquiry Fields": {
+      "main": [
+        [
+          { "node": "Telegram: New Enquiry Alert", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Extract Status Change": {
+      "main": [
+        [
+          { "node": "Telegram: Status Change Alert", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Telegram: New Enquiry Alert": {
+      "main": [
+        [
+          { "node": "Respond: OK", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Telegram: Status Change Alert": {
+      "main": [
+        [
+          { "node": "Respond: OK", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "tags": ["webbea", "crm", "enquiry"],
+  "notes": "Webbea CRM Enquiry webhook handler. Fires when enquiries are created or status changes. Currently routes to Telegram. Replace Telegram nodes with WhatsApp/Email/Slack as needed. Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in n8n Settings > Environment Variables."
+}
