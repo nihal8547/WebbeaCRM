@@ -33,7 +33,7 @@ export default function SlidePanel({ open, onClose, title, subtitle, width = 'ma
 
       {/* Panel */}
       <div
-        className={`relative z-10 bg-white h-full w-full sm:${width} max-w-full shadow-2xl flex flex-col`}
+        className={`relative z-10 bg-white h-full w-full ${width} shadow-2xl flex flex-col`}
         style={{ animation: 'slideIn 0.25s ease-out', isolation: 'isolate' }}
         onClick={(e) => e.stopPropagation()}
       >
